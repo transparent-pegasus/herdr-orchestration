@@ -1,13 +1,13 @@
 # orchestration
 
-Agent skill that routes every task received directly from the user inside [herdr](../herdr/). The active owner — the pane that received the task, or the owner a selected profile names — resolves the routing table, delegates through [`using-herdr-sibling-panes`](../using-herdr-sibling-panes/), and reports every non-default assignment it ran under. Delegated workers execute in place and never re-delegate.
+Agent skill that routes every task received directly from the user inside [herdr](../herdr/). The active owner — the pane that received the task, or the owner a selected profile names — resolves the routing table, delegates through native subagents or [`using-herdr-sibling-panes`](../using-herdr-sibling-panes/), and reports every non-default assignment it ran under. Delegated workers execute in place and never re-delegate.
 
 ## Files
 
 - [`SKILL.md`](SKILL.md) — the skill: configuration resolution, delegation scope, the routing table, role assignments, the subagent fallback, the review gates, exhaustion/fallback, and the delegation contract.
-- [`roles.yaml`](roles.yaml) — shipped defaults: the `roles:` bindings, the `fallbacks:` map, `delegation:` (`pane_scope`, `subagent_fallback`), the `assignments:` routing table, and the top-level `profile`, `allow_agent_lifecycle`, and `reviewer_usage_limit`.
+- [`roles.yaml`](roles.yaml) — shipped defaults: the `roles:` bindings, the `fallbacks:` map, `delegation:` (`pane_scope`, `subagent_same_agent`, `subagent_fallback`), the `assignments:` routing table, and the top-level `profile`, `allow_agent_lifecycle`, and `reviewer_usage_limit`.
 - [`references/profiles.md`](references/profiles.md) — read before routing: profile selection and precedence, nested targets and migration, `any` slots and effort `any`, owner handoff, lifecycle permission, self-target execution, and fallback lookup.
-- [`references/routing.md`](references/routing.md) — task classification, decision-making routing, the subagent fallback, and the coding boundary.
+- [`references/routing.md`](references/routing.md) — task classification, decision-making routing, same-agent subagents, the subagent fallback, and the coding boundary.
 - [`references/decision-maker-brief.md`](references/decision-maker-brief.md) — the brief for a delegated `decision-making` pass.
 - [`profiles/`](profiles/) — shipped profile templates (`fable`, `neon-fable`, `solo`) and their README.
 - [`agents/openai.yaml`](agents/openai.yaml) — interface metadata for OpenAI-compatible agent runners.
@@ -23,9 +23,10 @@ Every delegation task (`plan-and-design`, `decision-making`, `complex-coding`, `
 ## Key properties
 
 - Only applies to tasks that come directly from the user; delegated tasks are executed in place, never re-delegated.
-- Delegation stays inside the orchestrator's own tab unless `delegation.pane_scope` widens it — a pane one tab over is usually another repository's, mid-session, and a submit resets that session.
-- Roles bind to agent types, not reserved panes. Targets are nested `{kind: {model, effort}}` mappings verified against the live footer before keys and after reset; effort `any` lets the owner pick the effort per task. Routing never switches an agent's settings.
-- A role bound to a list runs one delegation per entry; entries of one type need distinct pinned models and separate panes. With no reviewer left at all, the gate holds rather than passing on the owner's own review.
+- With `delegation.subagent_same_agent: true`, a concrete `delegate` slot of the owner's agent kind uses a fresh subagent with verified model and effort before trying the pane route.
+- Pane delegation stays inside the orchestrator's own tab unless `delegation.pane_scope` widens it — a pane one tab over is usually another repository's, mid-session, and a submit resets that session.
+- Roles bind to agent types, not reserved panes. Targets are nested `{kind: {model, effort}}` mappings. Pane targets require live footer verification before keys and after reset; effort `any` lets the owner pick the effort per task. Routing never switches an agent's settings.
+- A role bound to a list runs one delegation per entry; entries of one type need distinct pinned models and separate fresh workers. With no reviewer left at all, the gate holds rather than passing on the owner's own review.
 - A selected profile's owner must match the reception pane, or the pane asks whether it stays unused or relays before an explicit handoff. Judgment calls and final synthesis follow `decision-making` (`roles.decision-maker`); reviewers advise.
 - A target whose pane is not open, and that no fallback replaces, goes to a fresh subagent of the owner's own kind while `delegation.subagent_fallback` is `true`; the report names the lost constraints.
 - An exhausted target is replaced from the `fallbacks:` map — the exact `kind@model` key, then the bare kind; a matched `[]` is authoritative. A usage-limited reviewer with no substitute follows `reviewer_usage_limit`.

@@ -36,7 +36,7 @@ Use `solo` for tasks that need neither complex decisions nor coding.
   A value is an optional kind, then optional model and effort. Omitted parts stay open: `codex` means any codex model and effort.
   A value without a kind matches any kind whose footer shows that model and effort, but is never started or replaced by a fallback.
   An unfilled slot accepts any agent; unfilled `solo` keeps the receiving pane as owner. A value for a slot not written `any` is an error.
-- `model` and `effort` must match the pane's footer. Do not infer them from provider names.
+- For pane targets, `model` and `effort` must match the pane's footer. Do not infer them from provider names.
   Context usage is not evidence of reasoning effort. Cursor appends its effort label to the model name, before any `Fast` or `No Thinking`, as in `Grok 4.7 256K Extra High`.
   Do not silently change template strings.
 - `claude` does not show model or effort in its footer by default. Without a statusLine, a `claude` target always fails to match.
@@ -45,7 +45,13 @@ Use `solo` for tasks that need neither complex decisions nor coding.
 - `null` is standard YAML null. Bare `none` is a supported literal alias, not YAML null.
   `roles.planning-design`/`decision-maker`/`coder`/`generalist`: `orchestrator` / `null` / `[]` / `none` binds to the owner.
   `roles.reviewers: [orchestrator]` / `[]` / `null` / `none` selects owner review; it does not disable reviews.
-- `delegate` requires a fresh subagent every time, even when targeting the owner. An empty composition does not waive this requirement.
+- Set `delegation: {subagent_same_agent: true}` to try a fresh native subagent
+  for each concrete `delegate` slot naming the effective owner's agent kind.
+  Models may differ. Verify requested model and effort through the runtime
+  or use the verified pane route. Omission inherits the repository setting.
+  The shipped default is false, and a profile's explicit false overrides true.
+- Owner aliases in `delegate` mode always require a fresh subagent, including
+  empty reviewer compositions.
   Apply resolved modes and gates after profile overrides; a resolved disabled gate stays off.
 - If the reception pane does not match the owner, always ask whether it should be `unused` or a `relay` before handoff or startup.
 - Fallback strings may be overridden per key in a profile. They do not inherit the original target's `effort`.

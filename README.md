@@ -82,6 +82,7 @@ roles:
       effort: any              # the orchestrator picks the effort per task
 delegation:
   pane_scope: tab
+  subagent_same_agent: false   # use a fresh matching subagent before pane lookup
   subagent_fallback: true      # a role whose pane is not open goes to a subagent of the orchestrator's kind
 ```
 
@@ -128,6 +129,8 @@ python3 -B -m unittest discover -s tests/herdr-guide -v
 npm ci
 npm test
 ```
+
+The [2026-12-18 sync record](docs/2026-12-18-orchestration-sync.md) covers opt-in same-agent subagent routing.
 
 The [2026-12-13 sync record](docs/2026-12-13-orchestration-sync.md) covers the GPT-6.3-Astra reviewer in the `fable` and `neon-fable` profiles.
 

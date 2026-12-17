@@ -48,7 +48,7 @@ the target repository (`<repo-root>`) from this skill's directory
    enablement after it.
 5. Reconcile the reception pane with the selected owner as described below,
    then freeze the selected file, effective targets, assignments, scope,
-   subagent fallback, and lifecycle permission for the run. Do not rewrite
+   both subagent settings, and lifecycle permission for the run. Do not rewrite
    configuration or switch profiles to escape a missing agent or a gate.
 
 ## Role bindings
@@ -84,18 +84,22 @@ with a deprecation notice; a role set both ways is an error.
 | `roles.generalist` | Keep the resolved binding | One nested target or `any` replaces that binding; bare `orchestrator`, null, `[]`, or literal `none` binds it to the active owner |
 | `roles.<custom>` | Keep the resolved binding, if any | A target, `orchestrator`, or list, as in config, or `any` for one target; adds the role when config lacks it |
 | `fallbacks` | Keep the resolved fallback map | Override each present string key's entire substitute list, including `[]`; keep omitted entries |
-| `delegation` | Keep the resolved delegation settings | Override each present `pane_scope` or `subagent_fallback`; keep omitted settings |
+| `delegation` | Keep the resolved delegation settings | Override each present `pane_scope`, `subagent_same_agent`, or `subagent_fallback`; keep omitted settings |
 | `assignments` | Keep the resolved task assignments | Override each present task's `role`, `mode`, or review `enabled` field; keep omitted tasks and fields |
 
 `roles` and the three override blocks must be maps; `{}` changes nothing, while null,
 scalars, and lists are errors. Their entries use the config schema: fallback
 values are lists of effort-free target strings; `pane_scope` is `tab`,
-`workspace`, or `session`; `subagent_fallback` is a strict boolean;
+`workspace`, or `session`; `subagent_same_agent` and `subagent_fallback` take strict YAML booleans;
 assignment roles must exist, modes are `delegate` or `orchestrator`, and
 review `enabled` is a strict boolean. Report unknown settings, tasks, or
 assignment fields rather than silently ignoring them. Work tasks cannot be
 disabled. A profile cannot contain `profile`, `allow_agent_lifecycle`, or
 `reviewer_usage_limit`; lifecycle permission and the limit policy remain config-only.
+
+The default for `subagent_same_agent` is false. A profile that omits it
+inherits the repository setting. An explicit `false` overrides a repository
+`true`. This early transport check is independent of `subagent_fallback`.
 
 For example, `assignments: {plan-and-design: {mode: delegate}}` changes only
 that mode. It preserves the task's role, every other task, and every review
@@ -148,7 +152,7 @@ Do not rewrite configuration during a run. `orchestrator@model` and nested
 settings for that alias are invalid: select an owner through the profile.
 Fallbacks retain their existing string syntax, described below.
 
-Herdr targets must match every requested kind, model, and effort constraint.
+Pane targets must match every requested kind, model, and effort constraint.
 Preserve the original strings in configuration, handoffs, helper arguments,
 and reports. Compare model text case-insensitively against the live footer;
 compare effort as case-insensitive semantic tokens, with `Extra High` and
@@ -236,7 +240,7 @@ Send an explicit **orchestrator handoff**, containing:
 - The original user instruction, constraints, and current task state.
 - Absolute repository/worktree paths, selected profile name/path and its
   `any` fills, frozen effective targets, assignments/gates, pane scope,
-  subagent fallback, and lifecycle policy.
+  both subagent settings, and lifecycle policy.
 - The primary and effective owner targets, any fallback key/substitute used,
   and lost constraints. Keep the profile file unchanged; owner aliases bind
   to the verified effective owner.
@@ -313,6 +317,7 @@ targets; explicit assignment fields can change modes and gates.
 
 | Resolved route with a selected profile | Execution |
 |---|---|
+| `delegate`, same-agent subagent | One fresh in-process worker per matching slot, with the requested model and effort verified by the runtime |
 | `delegate`, separate target | A fresh reset-backed in-scope Herdr worker, one per list entry |
 | `delegate`, current owner target | A **fresh in-process subagent**, for work and reviews alike; empty reviewers and solo coder do not permit inline execution |
 | `orchestrator` | Active owner's session; same-session self-review is allowed, with a fresh subagent optional at the owner's judgment |
@@ -330,8 +335,8 @@ never re-delegate.
 
 Report same-session self-review honestly as self-review, not independent
 review. A selected-profile nondelegated review permits that choice. A
-separate reset-backed reviewer still has structural independence, and a
-list of separate targets still requires distinct types or distinct pinned
+fresh subagent or reset-backed reviewer has structural independence, and a
+list of concrete targets still requires distinct types or distinct pinned
 models of one type; effort alone does not make two slots independent. Keep
 the legacy fresh-subagent rule for no-profile `mode: orchestrator` reviews,
 and all other no-profile independence rules. Profile exceptions are scoped
@@ -374,7 +379,7 @@ explicit error.
 
 The final run report names the selected profile and its `any` fills, or no
 selection, effective owner and reception role, target/model/effort evidence,
-transport for each task/review/decision, self-review versus independent
+transport and runtime evidence for each task/review/decision, self-review versus independent
 review, fallbacks and lost constraints, unavailable routes, lifecycle
 actions and task-owned agents left running, subagent fallbacks, changed
 assignments, and disabled gates.

@@ -99,6 +99,32 @@ test('shipped roles use direct values under roles with a comment per key', () =>
   ]);
 });
 
+test('same-agent delegation defaults to false and shipped profiles inherit it', () => {
+  const source = read(skill, 'roles.yaml');
+  const delegation = source.slice(source.indexOf('\ndelegation:\n'), source.indexOf('\nassignments:'));
+  assert.match(delegation, /^  subagent_same_agent: false$/m);
+  for (const name of names) {
+    assert.doesNotMatch(read(profiles, name), /^[^#\n]*\bsubagent_same_agent:/m, name);
+  }
+});
+
+test('profile delegation exposes same-agent routing and fallback as independent overrides', () => {
+  const overrides = contract().match(/^\| `delegation` \|.*$/m)?.[0] ?? '';
+  for (const key of ['subagent_same_agent', 'subagent_fallback']) {
+    assert.ok(overrides.includes(key), key);
+  }
+  assert.match(contract(), /An explicit `false` overrides a repository\s+`true`/);
+  assert.match(read(skill, 'SKILL.md'), /before worker pane lookup, startup, or fallback/);
+});
+
+test('same-agent routing verifies pins before fallback and preserves the pane route', () => {
+  const routing = read(skill, 'references/routing.md');
+  const beforeFallback = routing.split(/^## Subagent fallback$/m)[0];
+  assert.match(beforeFallback, /\bsubagent_same_agent\b/);
+  assert.match(beforeFallback, /runtime evidence/);
+  assert.match(beforeFallback, /verified Herdr pane\s+path for the \*\*same target\*\*/);
+});
+
 test('an unavailable target falls back to a subagent of the owner kind by default', () => {
   const source = read(skill, 'roles.yaml');
   const delegation = source.slice(source.indexOf('\ndelegation:\n'), source.indexOf('\nassignments:'));

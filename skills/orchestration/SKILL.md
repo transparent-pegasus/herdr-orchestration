@@ -23,7 +23,7 @@ present in the selected profile. The files share this schema:
 
 - **`roles:`** — each role key's binding: one target, `orchestrator`, or a list. Custom keys add roles. New targets use `{kind: {model: <string>, effort: <string>}}`; settings are optional, effort requires model, and effort `any` leaves the effort to the active owner. The bare `orchestrator` alias resolves to the active owner. Legacy bare kinds, `agent:`/`agents:`/`description:` sub-keys, the old `reviewer` key, and non-fallback `kind@model` remain readable, with a deprecation notice for all but bare kinds.
 - **`fallbacks:`** — agent → ordered substitutes, for when an agent cannot take work. Keys and substitutes may be pinned (`kind@model`).
-- **`delegation:`** — `pane_scope` (which panes are eligible at all) and `subagent_fallback` (whether an unavailable target's work goes to a fresh subagent of the owner's own kind).
+- **`delegation:`** — `pane_scope` filters eligible panes. The independent strict booleans `subagent_same_agent` and `subagent_fallback` select same-kind workers and unavailable-target fallback, respectively.
 - **`assignments:`** — every delegation task, each with the role that performs it.
 - **`profile`** — optional preset name; its present composition and routing entries override the base configuration. The task fills its `any` slots.
 - **`allow_agent_lifecycle`** — top-level strict boolean, false by default. False starts and ends no agent. True lets the active owner start a resolved target that has no live match and end idle agents the task started, only through `agent-lifecycle.sh`, which enforces the value.
@@ -63,7 +63,7 @@ truth for every route and every default** — read it, never recall a default
 from prose. Every task takes the same knobs:
 
 - **`role`** — which role from `roles:` performs the task.
-- **`mode`** — `delegate` uses a fresh reset-backed worker of that role; with a selected profile, a target resolving to the owner needs a fresh in-process subagent instead. `orchestrator` uses the active owner: work runs inline; a review runs per "Reviews in `mode: orchestrator`" below.
+- **`mode`** — `delegate` uses a fresh worker per role slot. With a selected profile, a target resolving to the owner needs a fresh in-process subagent instead. `orchestrator` uses the active owner: work runs inline; a review runs per "Reviews in `mode: orchestrator`" below.
 - **`enabled`** — review tasks only. `false` removes the gate entirely. Work tasks are mandatory: to stop delegating one, set `mode: orchestrator`.
 
 Resolve every task the work will touch before its first delegation.
@@ -84,10 +84,10 @@ Resolve every task the work will touch before its first delegation.
 | Task | Off means |
 |---|---|
 | `plan-review` | The plan is acted on unreviewed |
-| `integration-review` | A multi-pane implementation is integrated unreviewed |
+| `integration-review` | An implementation split across workers is integrated unreviewed |
 
 `integration-review` applies only when implementation was split across more
-than one pane; with a single implementer there is nothing to gate, and that
+than one worker; with a single implementer there is nothing to gate, and that
 skip is not a disabled review.
 
 **The final report names every assignment the repo config or profile changed
@@ -103,8 +103,8 @@ before acting. A one-entry list is a deliberate single delegation. A config
 empty list disables the task unless a profile overrides the binding; profile
 `reviewers: [orchestrator]`/`[]`/null/`none` instead selects the active owner.
 
-- **Separate targets use different agent types, or one type on distinct pinned models.** Compare models case-insensitively, neither containing the other; a bare kind beside that kind on a model is the same type twice, and effort alone does not make a second slot. Each slot takes its own pane; leave a duplicated slot unavailable and report it.
-- **Degrade, never block — until nothing is left.** A target counts as available if an in-scope live agent matches its kind and any model and effort — a wrong model does not count — even if busy: wait for it, never interrupt it. Run the available slots and report the missing ones. With nothing left to run, the review gate holds: integrate nothing that depends on it, report, and resume when a reviewer returns. The owner's own unspawned review never stands in for a gate.
+- **Separate targets use different agent types, or one type on distinct pinned models.** Compare models case-insensitively, neither containing the other; a bare kind beside that kind on a model is the same type twice, and effort alone does not make a second slot. Validate slots before choosing transport. Each valid slot takes its own fresh subagent or reset pane. Report duplicated or invalid slots as unavailable.
+- **Run all valid slots.** Apply same-agent subagent routing before pane lookup. For pane routes, require an in-scope match for every constraint and wait for busy matches. With lifecycle permission, start unmatched pane targets before substitutes. Run the available slots and report the missing ones. With nothing left to run, the review gate holds: integrate nothing that depends on it, report, and resume when a reviewer returns. The owner's own unspawned review never stands in for a gate.
 - **Say which it was.** Full set, degraded set, subagent fallback, or single — the report names it, every time.
 
 Compare findings across the returned reviews, route acceptance and
@@ -126,10 +126,19 @@ distinct-types rule does not apply to these owner subagents.
 
 ### What no assignment can change
 
-- **Separate review independence comes from the reset session, not the pane ID.** Any idle matching pane may review after reset, including the one that did the work; do not prefer a different type. A continuing session never grades its own work as a gate, except the profile owner-session modes above.
+- **Delegated reviews require a fresh subagent or a reset session.** Any idle matching pane may review after reset, including the one that did the work; do not prefer a different type. A continuing session never grades its own work as a gate, except the profile owner-session modes above.
 - **Disabling a gate removes it**; it never turns into self-review, and an empty profile composition never disables it.
 
 ## Role assignments
+
+With or without a profile, resolve [same-agent subagents](references/routing.md#same-agent-subagents)
+before worker pane lookup, startup, or fallback. When `delegation.subagent_same_agent`
+is true, check each valid concrete `delegate` slot against the effective
+owner's kind. Preserve every model and effort pin and record runtime evidence.
+If the runtime cannot honor or verify them, use the verified pane route and
+report why.
+
+### Worker panes
 
 Panes are not reserved per role: pick any idle matching target within scope,
 whatever it did last. Apply lifecycle permission before any start or exit:
@@ -141,11 +150,11 @@ after reset, per `using-herdr-sibling-panes`. With effort `any`, the active
 owner picks the effort for each delegation — among matching panes, or as a
 launch argument it starts under lifecycle permission — and reports what it
 chose. Routing never switches an existing agent's settings. Name the pane ID
-and verified footer for every constrained target.
+and verified footer for every constrained pane target.
 
 ## Unavailable targets and the subagent fallback
 
-A target with no in-scope live match is **unavailable**, not exhausted. Wait
+A pane target with no in-scope live match is **unavailable**, not exhausted. Wait
 for a busy match; start one when lifecycle permission is true; then try its
 fallbacks. When none of that yields a worker and the resolved
 `delegation.subagent_fallback` is `true`, run the delegation in a **fresh
@@ -195,13 +204,14 @@ session's reasoning.
 ## Integration review
 
 Runs when `integration-review` is enabled **and** implementation was split
-across more than one pane: the seams between independently produced pieces
+across more than one worker: the seams between independently produced pieces
 are what it checks. Review the integrated result the same way as a plan
 review, then route the findings through `decision-making`.
 
 ## Exhaustion and fallback
 
-A target is exhausted when `using-herdr-sibling-panes` reports a usage limit,
+A native usage-limit signal exhausts the affected same-agent target. A pane
+target is exhausted when `using-herdr-sibling-panes` reports a usage limit
 or two delegations to different idle panes of that target return no marker
 and no completed work. Exhausting one pinned model leaves the others usable.
 

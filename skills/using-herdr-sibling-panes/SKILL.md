@@ -19,7 +19,8 @@ It owns composition resolution and the active orchestrator's authority. A
 reception pane that mismatches the selected kind, model, or effort always asks
 the user whether it should be unused or relay; it cannot silently take over.
 
-This skill transports separate targets to idle sibling panes. Profile
+Resolve `delegation.subagent_same_agent` before looking for worker panes.
+This skill transports the remaining separate targets. Profile
 self-targets in `mode: delegate`, and the orchestration skill's subagent
 fallback for a target whose pane is not open, run in fresh in-process
 subagents instead; missing capability is a reported inability, never inline

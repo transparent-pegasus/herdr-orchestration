@@ -3,9 +3,8 @@
 Use this template whenever `assignments.decision-making` resolves to
 `mode: delegate`: plan resolution after a plan review, reviewer disagreement
 adjudication, mid-execution rulings, or final synthesis before the user picks
-how to integrate. Separate delegated targets use the Herdr submission below;
-a profile self-target in `delegate`, or a subagent fallback, gets this same
-contract and no-re-delegation rule in a fresh subagent. When `decision-making`
+how to integrate. Pane targets use the Herdr submission below. Fresh
+subagents get the same contract and no-re-delegation rule. When `decision-making`
 resolves to `mode: orchestrator`, the active owner decides directly (or via an
 optional subagent) with the same authority and output format.
 
